@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RBF Energy Forecaster</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f7f6;
+            color: #333;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 50px;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0px 4px 10px rgba(0,0,0,0.1);
+            text-align: center;
+            width: 100%;
+            max-width: 400px;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            margin-top: 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        input[type="file"] {
+            margin-top: 15px;
+        }
+        .results {
+            margin-top: 25px;
+            padding: 15px;
+            background-color: #e9ecef;
+            border-radius: 5px;
+            display: none; /* Hidden until we get a result */
+        }
+        .error {
+            color: red;
+            margin-top: 15px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h2>Grid Load Forecaster</h2>
+        <p>Upload your <b>.json</b> test file to get the RBF prediction.</p>
+        
+        <input type="file" id="fileInput" accept=".json">
+        <br>
+        <button onclick="predictEnergy()">Calculate</button>
+
+        <div id="errorBox" class="error"></div>
+
+<div id="resultBox" class="results">
+            <h3>Prediction Results</h3>
+            <p><strong>Target Time:</strong> <span id="targetTime">--</span></p>
+            <hr>
+            <p><strong>Predicted Load:</strong> <span id="predVal">--</span> MW</p>
+            <p><strong>Actual Load:</strong> <span id="actualVal">--</span> MW</p>
+            <p><strong>Error Difference:</strong> <span id="diffVal">--</span> MW</p>
+        </div>
+    </div>
+
+    <script>
+        async function predictEnergy() {
+            const fileInput = document.getElementById('fileInput');
+            const resultBox = document.getElementById('resultBox');
+            const errorBox = document.getElementById('errorBox');
+            
+            errorBox.innerText = "";
+            resultBox.style.display = "none";
+
+            if (fileInput.files.length === 0) {
+                errorBox.innerText = "Bro, please select a .json test file first!";
+                return;
+            }
+
+            const file = fileInput.files[0];
+            const reader = new FileReader();
+
+            reader.onload = async function(event) {
+                try {
+                    const requestData = JSON.parse(event.target.result);
+                    
+                    const actualMw = requestData.actual_mw;
+
+
+                    const apiUrl = "https://2owtfgsfvr3ryk6h7lzdfxxhpy0csavh.lambda-url.eu-north-1.on.aws/predict";
+
+
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(requestData)
+                    });
+
+                    if (!response.ok) {
+                        const errorData = await response.json();
+                        errorBox.innerText = "Error from server: " + (errorData.detail || "Something went wrong.");
+                        return;
+                    }
+
+                    const data = await response.json();
+                    
+                    const predictedMw = data.predicted_megawatts;
+                    const difference = Math.abs(actualMw - predictedMw).toFixed(2);
+
+
+                    document.getElementById('targetTime').innerText = data.target_datetime;
+                    document.getElementById('predVal').innerText = predictedMw;
+                    document.getElementById('actualVal').innerText = actualMw.toFixed(2);
+                    document.getElementById('diffVal').innerText = "±" + difference;
+                    
+                    resultBox.style.display = "block";
+
+                } catch (error) {
+                    errorBox.innerText = "Error parsing file or Network error! Details: " + error.message;
+                }
+            };
+
+            reader.readAsText(file);
+        }
+    </script>
+
+</body>
+</html>
